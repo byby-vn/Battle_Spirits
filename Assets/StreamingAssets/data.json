@@ -1,0 +1,15 @@
+{
+    "ID": "BS01",
+    "NameCard": "Goradon",
+    "Families":["Reptile_Beast"],
+    "Type": "Spirit",
+    "Colors": [ "Red" ],
+    "Cost": 0,
+    "ReduceSymbol": [{"NumSymbol": 1, "ColorSymbol":"Red"}, {"NumSymbol":1, "ColorSymbol":"Blue"}],
+    "Symbols": [{"NumSymbol":1, "ColorSymbol":"Red"}],
+    "Levels": [
+        {"Level": 1, "CostUpLevel": 1,"BP": 2000, "CardEffect":[]},
+        {"Level": 2, "CostUpLevel": 3,"BP": 5000, "CardEffect":[]}
+    ],
+    "Burst" : null
+}

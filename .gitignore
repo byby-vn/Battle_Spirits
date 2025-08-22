@@ -1,0 +1,61 @@
+# ========== Unity ==========
+
+# Thư mục build và cache
+[Ll]ibrary/
+[Tt]emp/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Mm]emoryCaptures/
+
+# Asset Store
+Assets/AssetStoreTools*
+
+# Cache của Unity
+obj/
+*.unitypackage
+
+# ========== IDE ==========
+
+# JetBrains Rider / IntelliJ
+.idea/
+*.sln.iml
+
+# Visual Studio / VSCode
+.vscode/
+.vs/
+*.csproj
+*.sln
+*.user
+*.suo
+
+# ========== Hệ điều hành ==========
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# ========== Khác ==========
+
+# Log files
+*.log
+
+# Build executables
+*.exe
+*.apk
+*.app
+*.xcodeproj
+*.xcworkspace
+*.ipa
+
+# Ảnh / video test
+*.mp4
+*.avi
+*.mov
+*.tiff
+*.png
+*.jpg
+*.jpeg
