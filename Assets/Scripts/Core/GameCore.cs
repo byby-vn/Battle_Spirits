@@ -103,7 +103,7 @@ public enum NameTarget
 }
 public enum NamePosition
 {
-    Hand, Deck, Trash, Burst, Void, Reserved, Card, Life
+    Hand, Deck, Trash, Burst, Void, Reserved, Spirit, Nexus, Life
 } 
 [System.Serializable]
 public class Effect
@@ -267,158 +267,146 @@ public class Action
     //Chuyển đối tượng chỉ định vào Trash, đưa core đối tượng đó về dự trữ
     public void Destroy(Card X, Player Y)
     {
-        if (X is Spirit SpiritCard)
+        if (X is Spirit)
         {
-            Y.Trash.Add(SpiritCard);
-            Y.Field.Remove(SpiritCard);
-            SpiritCard.Position = NamePosition.Trash;
-            Y.CoreReserved += SpiritCard.Core;
-            SpiritCard.Core = 0;
-            SpiritCard.DeathReason = NameDeathReason.Destroy;
+            Y.Trash.Add((Spirit)X);
+            Y.Field.Remove((Spirit)X);
+            ((Spirit)X).Position = NamePosition.Trash;
+            Y.CoreReserved += ((Spirit)X).Core;
+            ((Spirit)X).Core = 0;
+            ((Spirit)X).DeathReason = NameDeathReason.Destroy;
         }
-        else if (X is Nexus NexusCard)
+        else if (X is Nexus)
         {
-            Y.Trash.Add(NexusCard);
-            Y.Field.Remove(NexusCard);
-            NexusCard.Position = NamePosition.Trash;
-            Y.CoreReserved += NexusCard.Core;
-            NexusCard.Core = 0;
-            NexusCard.DeathReason = NameDeathReason.Destroy;
-        }
-    }
-    //Chuyển core từ X sang vị trí P nếu X là spirit hết core thì cạn kiệt
-    public void MoveCore(Card X, int Value, Player Y, NamePosition P)
-    {
-        if (Value <= 0) return;
-        if (X is Spirit SpiritCard)
-        {
-            switch (P)
-            {
-                case NamePosition.Void: SpiritCard.Core -= Value; break;
-                case NamePosition.Trash:
-                    {
-                        Y.CoreTrash += Value;
-                        SpiritCard.Core -= Value;
-                        break;
-                    }
-                case NamePosition.Reserved:
-                    {
-                        Y.CoreReserved += Value;
-                        SpiritCard.Core -= Value;
-                        break;
-                    }
-                default: break;
-            }
-            if (SpiritCard.Core <= 0)
-            {
-                Y.Trash.Add(SpiritCard);
-                Y.Field.Remove(SpiritCard);
-                SpiritCard.Position = NamePosition.Trash;
-                SpiritCard.DeathReason = NameDeathReason.CoreRemoved;
-            }
-        }
-        if (X is Nexus NexusCard)
-        {
-            switch (P)
-            {
-                case NamePosition.Void: NexusCard.Core -= Value; break;
-                case NamePosition.Trash:
-                    {
-                        Y.CoreTrash += Value;
-                        NexusCard.Core -= Value;
-                        break;
-                    }
-                case NamePosition.Reserved:
-                    {
-                        Y.CoreReserved += Value;
-                        NexusCard.Core -= Value;
-                        break;
-                    }
-                default: break;
-            }
+            Y.Trash.Add((Nexus)X);
+            Y.Field.Remove((Nexus)X);
+            ((Nexus)X).Position = NamePosition.Trash;
+            Y.CoreReserved += ((Nexus)X).Core;
+            ((Nexus)X).Core = 0;
+            ((Nexus)X).DeathReason = NameDeathReason.Destroy;
         }
     }
     //Chuyển core từ vị trí A sang vị trí B
-    public void AddCore(Player Own, NamePosition A, NamePosition B, int Value)
+    public void MoveCore(Player Own, NamePosition A, NamePosition B, int Value)
     {
-        string ID2 = null;
-        if (B == NamePosition.Card)
+        string ID2 = null; 
+        if (B == NamePosition.Spirit || B == NamePosition.Nexus) //Chỉ có card Spirit và Nexus được phép đặt core
             ID2 = Console.ReadLine();
-        if (A == NamePosition.Void)
+        if (A == NamePosition.Void)//Thường dùng cho core boost và core step
         {
             switch (B)
             {
                 case NamePosition.Reserved:
                     {
-                        Player.CoreReserved += Value;
+                        Own.CoreReserved += Value;
                         break;
                     }
 
-                case NamePosition.Card:
+                case NamePosition.Spirit:
+                case NamePosition.Nexus:
                     {
-                        foreach (var card in Own.Field)
+                        foreach (var card in Own.Field) //Dò từng lá trên sân nếu đúng thì thực hiện
                         {
                             if (card.ID == ID2)
                             {
-                                card.Core += Value;
-                                return;
+                                if (card is Spirit) ((Spirit)card).Core += Value;
+                                else if (card is Nexus) ((Nexus)card).Core += Value;
                             }
                         }
                         break;
                     }
                 case NamePosition.Trash:
                     {
-                        Player.CoreTrash += Value;
+                        Own.CoreTrash += Value; //Hiếm khi xảy ra
                         break;
                     }
                 case NamePosition.Life:
                     {
-                        Own.Life += Value;
+                        Own.Life += Value; //Tăng điểm mạng nhưng không quá 6
                         if (Own.Life > 6)
                             Own.Life = 6;
                         break;
                     }
             }
         }
-        if (A == NamePosition.Reserved)
+        if (A == NamePosition.Reserved) //Thường dùng để tăng cấp card, xóa core, trả phí(thường xuyên xảy ra) 
         {
             switch (B)
             {
-                case NamePosition.Void: Own.CoreReserved -= Value; break;
-                case NamePosition.Card:
-                    {
-                        foreach (var card in Own.Field)
-                        {
-                            if (card.ID == ID2)
-                            {
-                                card.Core += Value;
-                                Own.CoreReserved -= Value;
-                                return;
-                            }
-                        }
-                        break;
-                    }
-                case NamePosition.Trash:
+                case NamePosition.Void: //xóa core
                     {
                         Own.CoreReserved -= Value;
-                        Own.CoreTrash += Value;
+                        if (Own.CoreReserved < 0) Own.CoreReserved = 0; //Đảm bảo khu dự trữ luôn >=0
+                        break;
+                    }
+
+                case NamePosition.Spirit: //up level card
+                case NamePosition.Nexus:
+                    {
+                        if (Own.CoreReserved >= Value) //Đủ core mới đưa vào card
+                        {
+                            foreach (var card in Own.Field)
+                            {
+                                if (card.ID == ID2)
+                                {
+                                    if (card is Spirit) ((Spirit)card).Core += Value;
+                                    else if (card is Nexus) ((Nexus)card).Core += Value;
+                                    Own.CoreReserved -= Value;
+                                    return;
+                                }
+                            }
+                        }
+                        else Console.WriteLine("Không đủ core");
+                        break;
+                    }
+                case NamePosition.Trash: //Trả phí thường hay dùng
+                    {
+                        if (Own.CoreReserved >= Value)
+                        {
+                            Own.CoreReserved -= Value;
+                            Own.CoreTrash += Value;
+                        }
+
+                        else
+                        {
+                            Own.CoreTrash += Own.CoreReserved;
+                            Own.CoreReserved = 0;
+                        }
                         break;
                     }
                 case NamePosition.Life:
                     {
-                        Own.Life += Value;
-                        Own.CoreReserved -= Value;
-                        //Đảm bảo mạng không lớn hơn 6
-                        if (Own.Life > 6)
+                        if (Own.CoreReserved >= Value)
                         {
-                            Own.Life = 6;
-                            Own.CoreReserved += Value - 6;
+                            if (Own.Life + Value > 6)//Đảm bảo mạng không lớn hơn 6
+                            {
+                                Own.CoreReserved += Value - (6 - Own.Life); //trả lại core thừa
+                                Own.Life = 6;
+                            }
+                            else
+                            {
+                                Own.Life += Value;
+                                Own.CoreReserved -= Value;
+                            }
+                        }
+                        else //Nếu không đủ core thì có bao nhiêu chuyển bấy nhiêu
+                        {
+                            if (Own.Life + Own.CoreReserved > 6)
+                            {
+                                Own.CoreReserved += Own.CoreReserved - (6 - Own.Life);
+                                Own.Life = 6;
+                            }
+                            else
+                            {
+                                Own.Life += Own.CoreReserved;
+                                Own.CoreReserved = 0;
+                            }
                         }
                         break;
                     }
             }
         }
-        if (A == NamePosition.Card)
+        if (A == NamePosition.Spirit || A == NamePosition.Nexus) //Thường dùng để điều chỉnh core trên sân
         {
             string ID1 = Console.ReadLine();
             foreach (var card1 in Own.Field)
@@ -429,17 +417,53 @@ public class Action
                     {
                         case NamePosition.Void:
                             {
-                                card1.Core -= Value;
+                                if (card1 is Spirit)
+                                {
+                                    if (((Spirit)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        ((Spirit)card1).Core = 0;
+                                    }
+                                    else ((Spirit)card1).Core -= Value;
+                                }
+
+                                else if (card1 is Nexus)
+                                {
+                                    if (((Nexus)card1).Core - Value < 0)
+                                    {
+                                        ((Nexus)card1).Core = 0;
+                                    }
+                                    else ((Nexus)card1).Core -= Value;
+                                }
                                 break;
                             }
-                        case NamePosition.Card:
+                        case NamePosition.Spirit:
+                        case NamePosition.Nexus:
                             {
-                                card1.Core -= Value;
+                                int temp = 0;
+                                if (card1 is Spirit)
+                                {
+                                    if (((Spirit)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        temp = ((Spirit)card1).Core;
+                                    }
+                                    else temp = Value;
+                                    ((Spirit)card1).Core -= temp;
+                                }
+                                else if (card1 is Nexus)
+                                {
+                                    if (((Nexus)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        temp = ((Nexus)card1).Core;
+                                    }
+                                    else temp = Value;
+                                    ((Nexus)card1).Core -= temp;
+                                }
                                 foreach (var card2 in Own.Field)
                                 {
                                     if (card2.ID == ID2)
                                     {
-                                        card2.Core += Value;
+                                        if (card2 is Spirit) ((Spirit)card1).Core += temp;
+                                        else if (card2 is Nexus) ((Nexus)card2).Core += temp;
                                         break;
                                     }
                                 }
@@ -447,31 +471,123 @@ public class Action
                             }
                         case NamePosition.Trash:
                             {
-                                card1.Core -= Value;
-                                Own.CoreTrash += Value;
+                                int temp = 0;
+                                if (card1 is Spirit)
+                                {
+                                    if (((Spirit)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        temp = ((Spirit)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Spirit)card1).Core -= temp;
+                                }
+                                else if (card1 is Nexus)
+                                {
+                                    if (((Nexus)card1).Core - Value < 0)
+                                    {
+                                        temp = ((Nexus)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Nexus)card1).Core -= temp;
+                                }
+                                Own.CoreTrash += temp;
                                 break;
                             }
                         case NamePosition.Reserved:
                             {
-                                card1.Core -= Value;
-                                Own.CoreReserved += Value;
+                                int temp = 0;
+                                if (card1 is Spirit)
+                                {
+                                    if (((Spirit)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        temp = ((Spirit)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Spirit)card1).Core -= temp;
+                                }
+                                else if (card1 is Nexus)
+                                {
+                                    if (((Nexus)card1).Core - Value < 0)
+                                    {
+                                        temp = ((Nexus)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Nexus)card1).Core -= temp;
+                                }
+                                Own.CoreReserved += temp;
                                 break;
                             }
-                        case NamePosition.Life:
+                        case NamePosition.Life: //khá hiếm xảy ra
                             {
-                                card1.Core -= Value;
-                                Own.Life += Value;
+                                int temp = 0;
+                                if (card1 is Spirit)
+                                {
+                                    if (((Spirit)card1).Core - Value < 0)  //Đảm bảo không âm
+                                    {
+                                        temp = ((Spirit)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Spirit)card1).Core -= temp;
+                                    if (Own.Life + temp > 6)//Đảm bảo mạng không lớn hơn 6
+                                    {
+                                        ((Spirit)card1).Core += temp - (6 - Own.Life); //trả lại core thừa
+                                        Own.Life = 6;
+                                    }
+                                    else
+                                    {
+                                        Own.Life += temp;
+                                    }
+                                }
+                                else if (card1 is Nexus)
+                                {
+                                    if (((Nexus)card1).Core - Value < 0)
+                                    {
+                                        temp = ((Nexus)card1).Core;
+                                    }
+                                    else
+                                    {
+                                        temp = Value;
+                                    }
+                                    ((Nexus)card1).Core -= temp;
+                                    if (Own.Life + temp > 6)//Đảm bảo mạng không lớn hơn 6
+                                    {
+                                        ((Nexus)card1).Core += temp - (6 - Own.Life); //trả lại core thừa
+                                        Own.Life = 6;
+                                    }
+                                    else
+                                    {
+                                        Own.Life += temp;
+                                    }
+                                }
                                 break;
                             }
                     }
-                    if (card1.Core <= 0 && card1 is Spirit)
+                    if (card1 is Spirit)
                     {
-                        Own.Trash.Add(card1);
-                        Own.Field.Remove(card1);
-                        card1.Position = NamePosition.Trash;
-                        card1.DeathReason = NameDeathReason.CoreRemoved;
+                        if (((Spirit)card1).Core == 0)
+                        {
+                            Own.Trash.Add((Spirit)card1);
+                            Own.Field.Remove((Spirit)card1);
+                            ((Spirit)card1).Position = NamePosition.Trash;
+                            ((Spirit)card1).DeathReason = NameDeathReason.CoreRemoved;
+                        }
+                        return;
                     }
-                    return;
                 }
             }
         }
@@ -479,15 +595,32 @@ public class Action
         {
             switch (B)
             {
-                case NamePosition.Void: Own.CoreTrash -= Value; break;
-                case NamePosition.Card:
+                case NamePosition.Void:
+                    {
+                        Own.CoreTrash -= Value;
+                        if (Own.CoreTrash < 0) Own.CoreTrash = 0;
+                        break;
+                    }
+
+                case NamePosition.Spirit:
+                case NamePosition.Nexus:
                     {
                         foreach (var card in Own.Field)
                         {
                             if (card.ID == ID2)
                             {
-                                card.Core += Value;
-                                Own.CoreTrash -= Value;
+                                if (Own.CoreTrash >= Value)
+                                {
+                                    if (card is Spirit) ((Spirit)card).Core += Value;
+                                    else if (card is Nexus) ((Nexus)card).Core += Value;
+                                    Own.CoreTrash -= Value;
+                                }
+                                else //có bao nhiêu thêm bấy nhiêu
+                                {
+                                    if (card is Spirit) ((Spirit)card).Core += Own.CoreTrash;
+                                    else if (card is Nexus) ((Nexus)card).Core += Own.CoreTrash;
+                                    Own.CoreTrash = 0;
+                                }
                                 return;
                             }
                         }
@@ -495,52 +628,47 @@ public class Action
                     }
                 case NamePosition.Reserved:
                     {
-                        Own.CoreTrash -= Value;
-                        Own.CoreReserved += Value;
+                        if (Own.CoreTrash >= Value)
+                        {
+                            Own.CoreTrash -= Value;
+                            Own.CoreReserved += Value;
+                        }
+
+                        else
+                        {
+                            Own.CoreReserved += Own.CoreTrash;
+                            Own.CoreTrash = 0;
+                        }
                         break;
                     }
                 case NamePosition.Life:
                     {
-                        Own.Life += Value;
-                        Own.CoreTrash -= Value;
-                        //Đảm bảo mạng không lớn hơn 6
-                        if (Own.Life > 6)
+                        if (Own.CoreTrash >= Value)
                         {
-                            Own.Life = 6;
-                            Own.CoreReserved += Value - 6;
-                        }
-                        break;
-                    }
-            }
-        }
-        if (A == NamePosition.Life)
-        {
-            switch (B)
-            {
-                case NamePosition.Void: Own.Life -= Value; break;
-                case NamePosition.Card:
-                    {
-                        foreach (var card in Own.Field)
-                        {
-                            if (card.ID == ID2)
+                            if (Own.Life + Value > 6)//Đảm bảo mạng không lớn hơn 6
                             {
-                                card.Core += Value;
-                                Own.Life -= Value;
-                                return;
+                                Own.CoreTrash += Value - (6 - Own.Life); //trả lại core thừa
+                                Own.Life = 6;
+                            }
+                            else
+                            {
+                                Own.Life += Value;
+                                Own.CoreTrash -= Value;
                             }
                         }
-                        break;
-                    }
-                case NamePosition.Trash:
-                    {
-                        Own.Life -= Value;
-                        Own.CoreTrash += Value;
-                        break;
-                    }
-                case NamePosition.Reserved:
-                    {
-                        Own.Life -= Value;
-                        Own.CoreReserved += Value;
+                        else //Nếu không đủ core thì có bao nhiêu chuyển bấy nhiêu
+                        {
+                            if (Own.Life + Own.CoreTrash > 6)
+                            {
+                                Own.CoreReserved += Own.CoreTrash - (6 - Own.Life);
+                                Own.Life = 6;
+                            }
+                            else
+                            {
+                                Own.Life += Own.CoreTrash;
+                                Own.CoreTrash = 0;
+                            }
+                        }
                         break;
                     }
             }
@@ -548,20 +676,20 @@ public class Action
     }
 }
 
-[System.Serializable]
-public class GameCore : MonoBehaviour
-{
-    void Start()
+    [System.Serializable]
+    public class GameCore : MonoBehaviour
     {
+        void Start()
+        {
             string path = Path.Combine(Application.streamingAssetsPath, "data.json");
             if (File.Exists(path))//xem coi file có tồn tại không
             {
                 string json = File.ReadAllText(path);//đọc toàn bộ file
-                Card card= CardFactory.AddAttribute(json);
+                Card card = CardFactory.AddAttribute(json);
                 Debug.Log($"ID: {card.ID}");//Tên biến là card
                 Debug.Log($"Tên: {card.NameCard}");
-                Debug.Log("Tộc: "+string.Join(", ",card.Families));
-                Debug.Log("Màu: "+string.Join(", ",card.Colors));
+                Debug.Log("Tộc: " + string.Join(", ", card.Families));
+                Debug.Log("Màu: " + string.Join(", ", card.Colors));
                 Debug.Log($"Giá: {card.Cost}");
                 if (card.ReduceSymbol != null)
                 {
@@ -574,22 +702,22 @@ public class GameCore : MonoBehaviour
                 {
                     Debug.Log("Không có ReduceSymbol");
                 }
-                if(card is Spirit SpiritCard)
+                if (card is Spirit)
                 {
-                    foreach (var symbol in SpiritCard.Symbols)
+                    foreach (var symbol in ((Spirit)card).Symbols)
                     {
                         Debug.Log($"Biểu tượng: {symbol.ColorSymbol} x{symbol.NumSymbol}");
                     }
-                    foreach (var level in SpiritCard.Levels)
+                    foreach (var level in ((Spirit)card).Levels)
                     {
                         Debug.Log($"{level.CostUpLevel}Level {level.Level} {level.BP}BP {level.LevelEffect}\n");
                     }
-                    if (SpiritCard.Burst != null)
+                    if (((Spirit)card).Burst != null)
                     {
-                        Debug.Log($"Burst Trigger: {SpiritCard.Burst.BurstTrigger}");
-                        if (SpiritCard.Burst.BurstEffects != null && SpiritCard.Burst.BurstEffects.Count > 0)
+                        Debug.Log($"Burst Trigger: {((Spirit)card).Burst.BurstTrigger}");
+                        if (((Spirit)card).Burst.BurstEffects != null && ((Spirit)card).Burst.BurstEffects.Count > 0)
                         {
-                            foreach (var effect in SpiritCard.Burst.BurstEffects)
+                            foreach (var effect in ((Spirit)card).Burst.BurstEffects)
                             {
                                 Debug.Log($"Burst Effect: {effect}");
                             }
@@ -603,8 +731,9 @@ public class GameCore : MonoBehaviour
                     {
                         Debug.Log("Không có Burst");
                     }
-                }    
+                }
             }
         }
 }
+
 
